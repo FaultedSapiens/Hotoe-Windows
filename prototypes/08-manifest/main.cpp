@@ -7,13 +7,22 @@
 #include "../../runtime/dispatcher.h"
 #include "../../runtime/ipc/backend.h"
 #include "../../runtime/ipc/message.h"
+#include "../../runtime/filesystem/backend.h"
+#include "../../runtime/cache/backend.h"
+#include "../../runtime/process/backend.h"
+#include "../../runtime/process/process.h"
+#include "../../runtime/utilities/backend.h"
 #include <WebView2.h>
 #include <wrl.h>
+#include <shlobj.h>
+#include <shellapi.h>
+#include <wincrypt.h>
 #include <fstream>
 #include <sstream>
 #include <iostream>
 #include <string>
 #include <vector>          // std::vector
+#include <unordered_map>
 #include <algorithm>
 #include <cmath>           // floor, ceil, isfinite
 
@@ -57,10 +66,25 @@ Manifest gManifest;
 Runtime gRuntime;
 RuntimeHost gRuntimeHost;
 RuntimeIpcBackend gRuntimeIpcBackend;
+RuntimeFilesystemBackend gRuntimeFilesystemBackend;
+RuntimeCacheBackend gRuntimeCacheBackend;
+RuntimeProcessBackend gRuntimeProcessBackend;
+RuntimeUtilityBackend gRuntimeUtilityBackend;
 
 HWND gVisualWindow = nullptr;
 HINSTANCE gInstance = nullptr;
 long long gSirGeneration = 0;
+
+struct ManagedDaemon
+{
+    DWORD pid = 0;
+    HANDLE process = nullptr;
+    std::wstring command;
+};
+
+std::vector<ManagedDaemon> gDaemons;
+std::unordered_map<int, std::wstring> gHotkeyEvents;
+int gNextHotkeyId = 100;
 
 struct InputPiece
 {

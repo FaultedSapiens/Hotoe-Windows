@@ -7,6 +7,10 @@
 #include "close.h"
 #include "sirs.h"
 #include "ipc.h"
+#include "filesystem.h"
+#include "cache.h"
+#include "process.h"
+#include "utilities.h"
 
 extern const Capability gCapabilities[];
 

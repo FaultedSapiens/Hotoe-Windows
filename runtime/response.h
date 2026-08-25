@@ -11,6 +11,8 @@ struct RuntimeResponse
     std::wstring result;
 
     std::wstring error;
+
+    bool resultIsJson = false;
 };
 
 std::wstring SerializeResponse(
