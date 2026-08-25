@@ -15,6 +15,10 @@ struct RuntimeResponse
     bool resultIsJson = false;
 };
 
+std::wstring EscapeJsonString(
+    const std::wstring& value
+);
+
 std::wstring SerializeResponse(
     const RuntimeResponse& response
 );

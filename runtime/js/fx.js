@@ -236,6 +236,189 @@ fx.pushString = function (
     );
 };
 
+fx.requestFileContent = function (
+    path
+)
+{
+    return invoke(
+        "fx.requestFileContent",
+        { path }
+    );
+};
+
+fx.writeFile = function (
+    path,
+    data,
+    binary = false
+)
+{
+    return invoke(
+        "fx.writeFile",
+        {
+            path,
+            data,
+            binary
+        }
+    );
+};
+
+fx.removeFile = function (
+    path
+)
+{
+    return invoke(
+        "fx.removeFile",
+        { path }
+    );
+};
+
+fx.scanDirectory = function (
+    path
+)
+{
+    return invoke(
+        "fx.scanDirectory",
+        { path }
+    );
+};
+
+fx.saveToCache = function (
+    data,
+    key
+)
+{
+    return invoke(
+        "fx.saveToCache",
+        {
+            key,
+            value: data
+        }
+    );
+};
+
+fx.getValueFromCache = function (
+    key
+)
+{
+    return invoke(
+        "fx.getValueFromCache",
+        { key }
+    );
+};
+
+fx.getKeyValues = function ()
+{
+    return invoke(
+        "fx.getKeyValues"
+    );
+};
+
+fx.deleteFromCache = function (
+    key
+)
+{
+    return invoke(
+        "fx.deleteFromCache",
+        { key }
+    );
+};
+
+fx.execute = function (
+    command,
+    options = {}
+)
+{
+    return invoke(
+        "fx.execute",
+        {
+            command,
+            timeout: options.timeout,
+            daemon: options.daemon === true
+        }
+    );
+};
+
+fx.getDaemons = function ()
+{
+    return invoke(
+        "fx.getDaemons"
+    );
+};
+
+fx.killDaemon = function (
+    pid
+)
+{
+    return invoke(
+        "fx.killDaemon",
+        { pid }
+    );
+};
+
+fx.openExternal = function (
+    target
+)
+{
+    return invoke(
+        "fx.openExternal",
+        { target }
+    );
+};
+
+fx.registerHotkey = function (
+    shortcut,
+    event
+)
+{
+    return invoke(
+        "fx.registerHotkey",
+        {
+            shortcut,
+            event
+        }
+    );
+};
+
+fx.localBusAddress = function ()
+{
+    return invoke(
+        "fx.localBusAddress"
+    );
+};
+
+window.addEventListener(
+    "busMessage",
+    (event) => {
+        if (typeof event.detail !== "string")
+            return;
+
+        try
+        {
+            const message =
+                JSON.parse(event.detail);
+
+            if (
+                message &&
+                message.type === "hotkey" &&
+                typeof message.event === "string"
+            )
+            {
+                window.dispatchEvent(
+                    new CustomEvent(
+                        message.event,
+                        {
+                            detail: message
+                        }
+                    )
+                );
+            }
+        }
+        catch
+        {
+        }
+    }
+);
+
 window.invoke = invoke;
 
 window.CLOSE = function ()
@@ -253,4 +436,96 @@ window.push = function (
 )
 {
     return fx.pushString(data);
+};
+
+window.read = function (
+    path
+)
+{
+    return fx.requestFileContent(path);
+};
+
+window.write = function (
+    path,
+    data,
+    binary = false
+)
+{
+    return fx.writeFile(path, data, binary);
+};
+
+window.remove = function (
+    path
+)
+{
+    return fx.removeFile(path);
+};
+
+window.scan = function (
+    path
+)
+{
+    return fx.scanDirectory(path);
+};
+
+window.store = function (
+    data,
+    key
+)
+{
+    return fx.saveToCache(data, key);
+};
+
+window.grab = function (
+    key
+)
+{
+    return fx.getValueFromCache(key);
+};
+
+window.rob = function ()
+{
+    return fx.getKeyValues();
+};
+
+window.toss = function (
+    key
+)
+{
+    return fx.deleteFromCache(key);
+};
+
+window.exec = function (
+    command,
+    options = {}
+)
+{
+    return fx.execute(command, options);
+};
+
+window.getDaemons = function ()
+{
+    return fx.getDaemons();
+};
+
+window.kill = function (
+    pid
+)
+{
+    return fx.killDaemon(pid);
+};
+
+window.hotkey = function (
+    shortcut,
+    event
+)
+{
+    return fx.registerHotkey(shortcut, event);
+};
+
+window.openExternal = function (
+    target
+)
+{
+    return fx.openExternal(target);
 };

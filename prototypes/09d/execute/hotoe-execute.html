@@ -3,7 +3,7 @@
 
 <head>
 <meta charset="UTF-8">
-<title>Fluent-X Runtime Exposition</title>
+<title>Hotoe P10D Fluent-X Reference</title>
 <link rel="stylesheet" href="style.css">
 </head>
 
@@ -12,13 +12,12 @@
 
 <main id="paper" SIR>
     <section class="proposition">
-        <div class="folio">Prototype 09D</div>
-        <h1>Fluent-X is a path integral over capabilities</h1>
+        <div class="folio">Prototype 10D</div>
+        <h1>Hotoe Fluent-X reference EWA</h1>
         <p>
-            Each JavaScript invocation traces a concrete curve through the
-            Hotoe runtime: application intent, Fluent-X, JSON RPC, dispatcher,
-            native capability, platform backend, response, and Promise
-            resolution. This page makes that curve observable.
+            This application exercises the documented Fluent-X surface through
+            the real Windows runtime path: JavaScript, fx.js, WebView2 IPC,
+            dispatcher, capability wrapper, platform backend, and response.
         </p>
     </section>
 
@@ -48,13 +47,15 @@
     <section class="playground" aria-label="Fluent-X playground">
         <div class="axiom">
             <span>Axiom I</span>
-            <strong>Only calls that enter the dispatcher are allowed to move particles.</strong>
+            <strong>Every conformance row is produced by the native runtime, not by local mocks.</strong>
         </div>
         <div class="methods">
+            <button SIR data-action="run">Run P10D</button>
             <button SIR data-action="ping">fx.ping()</button>
             <button SIR data-action="version">fx.version()</button>
             <button SIR data-action="sirs">SIRs()</button>
             <button SIR data-action="push">push("Hello")</button>
+            <button SIR data-action="open">openExternal()</button>
             <button SIR data-action="close">CLOSE()</button>
         </div>
     </section>
@@ -63,7 +64,7 @@
         <article class="ledger">
             <header>
                 <div class="folio">Live RPC Ledger</div>
-                <h2>Requests accumulate as a boundary measurement</h2>
+                <h2>Requests accumulate as runtime evidence</h2>
             </header>
             <table>
                 <thead>

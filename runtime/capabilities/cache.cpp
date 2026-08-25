@@ -13,7 +13,7 @@ RuntimeResponse SaveToCache(
     if (!request.GetString(L"key", key))
         return { request.id, false, L"", L"Missing cache key" };
 
-    if (!request.GetString(L"value", valueJson))
+    if (!request.GetJsonValue(L"value", valueJson))
         return { request.id, false, L"", L"Missing cache value" };
 
     std::wstring error;

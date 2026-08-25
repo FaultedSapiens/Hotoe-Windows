@@ -12,6 +12,7 @@
 #include "../../runtime/process/backend.h"
 #include "../../runtime/process/process.h"
 #include "../../runtime/utilities/backend.h"
+#include "../../runtime/windows_backend.h"
 #include <WebView2.h>
 #include <wrl.h>
 #include <shlobj.h>
@@ -71,21 +72,6 @@ RuntimeCacheBackend gRuntimeCacheBackend;
 RuntimeProcessBackend gRuntimeProcessBackend;
 RuntimeUtilityBackend gRuntimeUtilityBackend;
 
-HWND gVisualWindow = nullptr;
-HINSTANCE gInstance = nullptr;
-long long gSirGeneration = 0;
-
-struct ManagedDaemon
-{
-    DWORD pid = 0;
-    HANDLE process = nullptr;
-    std::wstring command;
-};
-
-std::vector<ManagedDaemon> gDaemons;
-std::unordered_map<int, std::wstring> gHotkeyEvents;
-int gNextHotkeyId = 100;
-
 struct InputPiece
 {
     HWND hwnd = nullptr;
@@ -96,6 +82,10 @@ struct InputPiece
 };
 
 std::vector<InputPiece> gInputPieces;
+
+HWND gVisualWindow = nullptr;
+HINSTANCE gInstance = nullptr;
+long long gSirGeneration = 0;
 
 int InputIndex(HWND hwnd)
 {
@@ -342,6 +332,8 @@ ComPtr<ICoreWebView2Controller>
 
 ComPtr<ICoreWebView2>
     gWebView;
+
+std::wstring gTrustedEntryUrl;
 
 bool DispatchRuntimeFocusEvent(
     bool focused
@@ -1953,10 +1945,36 @@ hr = gWebView->add_WebMessageReceived(
         -> HRESULT
         {
 
+            LPWSTR source = nullptr;
+
+            if (SUCCEEDED(args->get_Source(&source)) && source)
+            {
+                std::wstring sourceUrl(source);
+                CoTaskMemFree(source);
+
+                if (
+                    !gTrustedEntryUrl.empty() &&
+                    sourceUrl != gTrustedEntryUrl
+                )
+                {
+                    sender->PostWebMessageAsJson(
+                        L"{\"id\":0,\"ok\":false,\"error\":\"Untrusted message source\"}"
+                    );
+
+                    return S_OK;
+                }
+            }
+
             LPWSTR rawJson = nullptr;
 
             if (FAILED(args->get_WebMessageAsJson(&rawJson)) || !rawJson)
+            {
+                sender->PostWebMessageAsJson(
+                    L"{\"id\":0,\"ok\":false,\"error\":\"Malformed runtime message\"}"
+                );
+
                 return S_OK;
+            }
 
             std::wstring json(rawJson);
 
@@ -1983,6 +2001,10 @@ if(
     )
 )
 {
+    sender->PostWebMessageAsJson(
+        L"{\"id\":0,\"ok\":false,\"error\":\"Malformed request id\"}"
+    );
+
     return S_OK;
 }
 
@@ -1997,6 +2019,10 @@ if(
     )
 )
 {
+    sender->PostWebMessageAsJson(
+        L"{\"id\":0,\"ok\":false,\"error\":\"Malformed request method\"}"
+    );
+
     return S_OK;
 }
 
@@ -2060,6 +2086,30 @@ sender->PostWebMessageAsJson(
                                                 transparent
                                             );
                                     }
+
+                                    gWebView->AddScriptToExecuteOnDocumentCreated(
+                                        LR"JS(
+(() => {
+    if (window.top === window)
+        return;
+
+    try {
+        if (window.chrome) {
+            Object.defineProperty(
+                window.chrome,
+                "webview",
+                {
+                    value: undefined,
+                    configurable: false
+                }
+            );
+        }
+    } catch {
+    }
+})();
+)JS",
+                                        nullptr
+                                    );
 
 
                                     // ------------------------
@@ -2138,6 +2188,8 @@ if (url.empty())
     Log("Navigation URL build failed");
     return E_FAIL;
 }
+
+gTrustedEntryUrl = url;
 
 hr =
     gWebView->Navigate(
@@ -2270,6 +2322,25 @@ Log(
     gRuntimeHost.ipcBackend =
         &gRuntimeIpcBackend;
 
+    InitializeWindowsRuntimeBackends(
+        gRuntimeFilesystemBackend,
+        gRuntimeCacheBackend,
+        gRuntimeProcessBackend,
+        gRuntimeUtilityBackend
+    );
+
+    gRuntimeHost.filesystemBackend =
+        &gRuntimeFilesystemBackend;
+
+    gRuntimeHost.cacheBackend =
+        &gRuntimeCacheBackend;
+
+    gRuntimeHost.processBackend =
+        &gRuntimeProcessBackend;
+
+    gRuntimeHost.utilityBackend =
+        &gRuntimeUtilityBackend;
+
 
 
     HRESULT hr =
@@ -2329,8 +2400,21 @@ while (true)
     if (result <= 0)
         break;
 
-    if (msg.message == WM_HOTKEY &&
-        msg.wParam == 1)
+    if (
+        msg.message == WM_HOTKEY &&
+        WindowsRuntimeHandleHotkey(
+            gRuntime,
+            static_cast<unsigned long>(msg.wParam)
+        )
+    )
+    {
+        continue;
+    }
+
+    if (
+        msg.message == WM_HOTKEY &&
+        msg.wParam == 1
+    )
     {
         Log("F7 pressed.");
         ExitProcess(0);
@@ -2352,6 +2436,8 @@ if (gManifest.debug)
         1
     );
 }
+
+ShutdownWindowsRuntimeBackends();
 
 CoUninitialize();
 

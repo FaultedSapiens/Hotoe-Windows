@@ -38,3 +38,10 @@
     <td>← if you are developing</td>
   </tr>
 </table>
+
+---
+## Windows Prototype 10
+
+Prototype 10 completes the current Windows Fluent-X prototype path and ships a final reference EWA.
+
+- [P10 Fluent-X conformance matrix](docs/P10-FLUENT-X-CONFORMANCE.md)

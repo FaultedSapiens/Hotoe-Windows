@@ -197,106 +197,94 @@ bool RuntimeRequest::GetJsonValue(
     if (position == std::wstring::npos)
         return false;
 
-    const wchar_t opener =
-        json[position];
+    bool inString = false;
+    bool escaped = false;
+    int objectDepth = 0;
+    int arrayDepth = 0;
 
-    if (opener == L'"')
+    for (size_t i = position; i < json.length(); ++i)
     {
-        std::wstring stringValue;
+        wchar_t ch = json[i];
 
-        if (!GetString(key, stringValue))
-            return false;
-
-        value = L"\"" + stringValue + L"\"";
-        return true;
-    }
-
-    if (opener == L'{' || opener == L'[')
-    {
-        const wchar_t closer =
-            opener == L'{' ? L'}' : L']';
-
-        int depth = 0;
-        bool inString = false;
-        bool escaped = false;
-
-        for (size_t i = position; i < json.length(); ++i)
+        if (inString)
         {
-            wchar_t ch =
-                json[i];
-
-            if (inString)
+            if (escaped)
             {
-                if (escaped)
-                {
-                    escaped = false;
-                }
-                else if (ch == L'\\')
-                {
-                    escaped = true;
-                }
-                else if (ch == L'"')
-                {
-                    inString = false;
-                }
-
-                continue;
+                escaped = false;
             }
-
-            if (ch == L'"')
+            else if (ch == L'\\')
             {
-                inString = true;
-                continue;
+                escaped = true;
             }
-
-            if (ch == opener)
-                ++depth;
-
-            if (ch == closer)
+            else if (ch == L'"')
             {
-                --depth;
+                inString = false;
 
-                if (depth == 0)
+                if (objectDepth == 0 && arrayDepth == 0)
                 {
-                    value =
-                        json.substr(
-                            position,
-                            i - position + 1
-                        );
-
+                    value = json.substr(position, i - position + 1);
                     return true;
                 }
             }
+
+            continue;
         }
 
-        return false;
+        if (ch == L'"')
+        {
+            inString = true;
+            continue;
+        }
+
+        if (ch == L'{')
+            ++objectDepth;
+        else if (ch == L'}')
+        {
+            if (objectDepth == 0)
+                break;
+
+            --objectDepth;
+
+            if (objectDepth == 0 && arrayDepth == 0)
+            {
+                value = json.substr(position, i - position + 1);
+                return true;
+            }
+        }
+        else if (ch == L'[')
+            ++arrayDepth;
+        else if (ch == L']')
+        {
+            if (arrayDepth == 0)
+                break;
+
+            --arrayDepth;
+
+            if (objectDepth == 0 && arrayDepth == 0)
+            {
+                value = json.substr(position, i - position + 1);
+                return true;
+            }
+        }
+        else if (
+            objectDepth == 0 &&
+            arrayDepth == 0 &&
+            (ch == L',' || ch == L'}' || ch == L']')
+        )
+        {
+            value = json.substr(position, i - position);
+
+            while (!value.empty() && iswspace(value.back()))
+                value.pop_back();
+
+            return !value.empty();
+        }
     }
 
-    size_t end = position;
+    value = json.substr(position);
 
-    while (
-        end < json.length() &&
-        json[end] != L',' &&
-        json[end] != L'}' &&
-        json[end] != L']'
-    )
-    {
-        ++end;
-    }
-
-    value =
-        json.substr(
-            position,
-            end - position
-        );
-
-    while (
-        !value.empty() &&
-        iswspace(value.back())
-    )
-    {
+    while (!value.empty() && iswspace(value.back()))
         value.pop_back();
-    }
 
     return !value.empty();
 }
