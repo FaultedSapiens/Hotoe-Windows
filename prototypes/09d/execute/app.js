@@ -1,24 +1,22 @@
 "use strict";
 
 const capabilities = [
-    ["fx.ping", "fx.ping()", "Ping", "pong"],
-    ["fx.version", "fx.version()", "Version", "runtime version"],
-    ["fx.recalculateInputRegions", "SIRs()", "RecalculateInputRegions", "input topology refreshed"],
-    ["fx.pushString", "push(value)", "PushString", "busMessage"],
-    ["fx.requestFileContent", "read(path)", "RequestFileContent", "text or binary payload"],
-    ["fx.writeFile", "write(path, data)", "WriteFileCapability", "file persisted"],
-    ["fx.removeFile", "remove(path)", "RemoveFileCapability", "file removed"],
-    ["fx.scanDirectory", "scan(path)", "ScanDirectory", "{ items: [...] }"],
-    ["fx.saveToCache", "store(data, key)", "SaveToCache", "JSON value saved"],
-    ["fx.getValueFromCache", "grab(key)", "GetValueFromCache", "JSON value restored"],
-    ["fx.getKeyValues", "rob()", "GetKeyValues", "cache object"],
-    ["fx.deleteFromCache", "toss(key)", "DeleteFromCache", "key deleted"],
-    ["fx.execute", "exec(command, options)", "ExecuteCommand", "[stdout, stderr, exitCode] or pid"],
-    ["fx.getDaemons", "getDaemons()", "GetDaemonsCapability", "managed daemon list"],
-    ["fx.killDaemon", "kill(pid)", "KillDaemonCapability", "daemon terminated"],
-    ["fx.registerHotkey", "hotkey(shortcut, event)", "RegisterHotkeyCapability", "global hotkey registered"],
-    ["fx.openExternal", "openExternal(url)", "OpenExternalCapability", "system handler opened"],
-    ["fx.localBusAddress", "fx.localBusAddress()", "LocalBusAddressCapability", "unavailable on Windows"]
+    ["readFile", "read(path)", "RequestFileContent", "text or binary payload"],
+    ["writeFile", "write(path, data)", "WriteFileCapability", "file persisted"],
+    ["removeFile", "remove(path)", "RemoveFileCapability", "file removed"],
+    ["scanDirectory", "scan(path)", "ScanDirectory", "{ items: [...] }"],
+    ["getValueFromCache", "grab(key)", "GetValueFromCache", "JSON value restored"],
+    ["getKeyValues", "rob()", "GetKeyValues", "cache object"],
+    ["deleteFromCache", "toss(key)", "DeleteFromCache", "key deleted"],
+    ["execute", "exec(command, options)", "ExecuteCommand", "[stdout, stderr, exitCode] or pid"],
+    ["getDaemons", "getDaemons()", "GetDaemonsCapability", "managed daemon list"],
+    ["killDaemon", "kill(pid)", "KillDaemonCapability", "daemon terminated"],
+    ["registerHotkey", "hotkey(shortcut, event)", "RegisterHotkeyCapability", "global hotkey registered"],
+    ["RIR", "SIRs()", "RecalculateInputRegions", "input topology refreshed"],
+    ["push", "push(value)", "PushStringToBus", "busMessage"],
+    ["STORE", "store(data, key)", "SaveToCache", "JSON value saved"],
+    ["BROWSE", "openExternal(url)", "OpenExternalCapability", "system handler opened"],
+    ["CLOSE", "CLOSE()", "Close", "application close"]
 ].map(([method, js, native, response]) => ({ method, js, native, response, params: {} }));
 
 const graphNodes = [
@@ -107,7 +105,7 @@ function renderRuntimeGraph() {
     });
 
     const note = svg("text", { class: "annotation", x: "42", y: "636" });
-    note.textContent = "P10D reference EWA: HTML -> fx.js -> WebView2 IPC -> dispatcher -> capability -> Windows backend";
+    note.textContent = "P10D reference EWA: HTML -> fx.js -> WebView2 fxAPICall -> dispatcher -> capability -> Windows backend";
     annotationLayer.appendChild(note);
 }
 
@@ -139,7 +137,7 @@ function routePosition(progress, reverse, markNodes = true) {
 }
 
 function capabilityFor(method) {
-    return capabilities.find((capability) => capability.method === method) || { method, js: `invoke("${method}")`, params: {}, native: "not registered", response: "Unknown capability" };
+    return capabilities.find((capability) => capability.method === method) || { method, js: `fx._callWithPromise("${method}")`, params: {}, native: "not registered", response: "Unknown capability" };
 }
 
 function renderCapabilityList() {
@@ -268,6 +266,112 @@ function setPending(delta) {
     document.getElementById("pendingState").textContent = String(state.pending);
 }
 
+function waitForBusMessage(timeout = 2000) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            window.removeEventListener("busMessage", onMessage);
+            reject(new Error("busMessage timeout"));
+        }, timeout);
+
+        function onMessage(event) {
+            clearTimeout(timer);
+            window.removeEventListener("busMessage", onMessage);
+            resolve(event.detail);
+        }
+
+        window.addEventListener("busMessage", onMessage);
+    });
+}
+
+function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForCacheValue(key, timeout = 2000) {
+    const deadline = performance.now() + timeout;
+    let lastError = null;
+
+    while (performance.now() < deadline) {
+        try {
+            return await grab(key);
+        } catch (error) {
+            lastError = error;
+            await wait(50);
+        }
+    }
+
+    throw lastError || new Error("cache value timeout");
+}
+
+function expectMalformedFxAPICall(timeout = 2000) {
+    const transport = window.chrome && window.chrome.webview
+        ? window.chrome.webview
+        : null;
+
+    if (!transport)
+        return Promise.reject(new Error("transport unavailable"));
+
+    const callId = `malformed_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const originalResolve = fx._resolvePromise;
+
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            fx._resolvePromise = originalResolve;
+            reject(new Error("malformed fxAPICall timeout"));
+        }, timeout);
+
+        fx._resolvePromise = function (id, error, result) {
+            if (id !== callId)
+                return originalResolve.call(this, id, error, result);
+
+            clearTimeout(timer);
+            fx._resolvePromise = originalResolve;
+
+            if (!error)
+                reject(new Error(`Expected malformed fxAPICall rejection, got ${JSON.stringify(result)}`));
+            else
+                resolve(String(error));
+        };
+
+        transport.postMessage({
+            fxAPICall: {
+                callId,
+                payload: {}
+            }
+        });
+    });
+}
+
+function verifySirCompatibility() {
+    const sirElement = document.createElement("SIR");
+    const classedElement = document.createElement("div");
+    const dynamicElement = document.createElement("div");
+
+    classedElement.className = "container";
+    classedElement.setAttribute("SIR", "");
+    dynamicElement.classList.add(SIR);
+
+    document.body.append(sirElement, classedElement, dynamicElement);
+    SIRs();
+
+    const className = "hotoe-input-region-regulator-box";
+    const ok =
+        SIR === className &&
+        sirElement.classList.contains(className) &&
+        classedElement.classList.contains("container") &&
+        classedElement.classList.contains(className) &&
+        dynamicElement.classList.contains(className);
+
+    sirElement.remove();
+    classedElement.remove();
+    dynamicElement.remove();
+
+    if (!ok)
+        throw new Error("SIR compatibility check failed");
+
+    return "SIR compatibility verified";
+}
+
 async function runStep(method, operation) {
     state.selectedCapability = capabilityFor(method);
     renderCapabilityList();
@@ -278,17 +382,34 @@ async function runStep(method, operation) {
 async function runConformance() {
     const textPath = "$CACHE/p10d/reference/text.txt";
     const binaryPath = "$CACHE/p10d/reference/binary.bin";
+    const resultPath = "$CACHE/p10d/conformance-result.json";
     const aliases = ["~", "$HOME", "$CONFIG", "$DATA", "$CACHE", "$DOWNLOADS", "$DOCUMENTS", "$DESKTOP", "$VIDEOS", "$PICTURES", "$MUSIC"];
+    const startedAt = new Date().toISOString();
 
-    await runStep("fx.ping", () => fx.ping());
-    await runStep("fx.version", () => fx.version());
-    await runStep("fx.localBusAddress", () => fx.localBusAddress().catch((err) => `unavailable: ${err}`));
-    await runStep("fx.recalculateInputRegions", () => SIRs());
-    await runStep("fx.pushString", () => push({ source: "p10d", ok: true }));
+    // Direct / non-promise
+    await runStep("RIR", () => verifySirCompatibility());
+    await runStep("push", async () => {
+        const observed = waitForBusMessage();
+        push("Hello");
+        const detail = await observed;
+        if (detail !== "Hello")
+            throw new Error(`Expected string busMessage, got: ${JSON.stringify(detail)}`);
+        return detail;
+    });
+    await runStep("push", async () => {
+        const expected = { source: "p10d", ok: true };
+        const observed = waitForBusMessage();
+        push(expected);
+        const detail = await observed;
+        const value = typeof detail === "string" ? JSON.parse(detail) : detail;
+        if (!value || value.source !== expected.source || value.ok !== expected.ok)
+            throw new Error(`Expected object busMessage, got: ${JSON.stringify(detail)}`);
+        return value;
+    });
 
     // Filesystem: Text write and read
-    await runStep("fx.writeFile", () => write(textPath, "Hotoe P10D UTF-8 text"));
-    await runStep("fx.requestFileContent", async () => {
+    await runStep("writeFile", () => write(textPath, "Hotoe P10D UTF-8 text"));
+    await runStep("readFile", async () => {
         const file = await read(textPath);
         if (!file || file.type !== "text" || file.content !== "Hotoe P10D UTF-8 text") {
             throw new Error("Text read content mismatch");
@@ -298,8 +419,8 @@ async function runConformance() {
 
     // Filesystem: Binary write, read, and Base64 integrity verification
     const base64Data = "AAECAwQF"; // bytes 0..5
-    await runStep("fx.writeFile", () => write(binaryPath, base64Data, true));
-    await runStep("fx.requestFileContent", async () => {
+    await runStep("writeFile", () => write(binaryPath, base64Data, true));
+    await runStep("readFile", async () => {
         const file = await read(binaryPath);
         if (!file || file.type !== "binary")
             throw new Error("Expected binary file type");
@@ -315,7 +436,7 @@ async function runConformance() {
     });
 
     // Filesystem: Scan directory returning { items: [...] }
-    await runStep("fx.scanDirectory", async () => {
+    await runStep("scanDirectory", async () => {
         const dir = await scan("$CACHE/p10d/reference");
         if (!dir || !Array.isArray(dir.items))
             throw new Error("scan() result must contain items array");
@@ -323,62 +444,65 @@ async function runConformance() {
     });
 
     for (const alias of aliases) {
-        await runStep("fx.scanDirectory", () => scan(alias).catch((error) => `alias ${alias}: ${error}`));
+        await runStep("scanDirectory", () => scan(alias).catch((error) => `alias ${alias}: ${error}`));
     }
 
     // Cache operations
-    await runStep("fx.saveToCache", () => store({ nested: { list: [1, true, "three"] } }, "p10d-json"));
-    await runStep("fx.getValueFromCache", async () => {
+    await runStep("STORE", async () => {
+        store({ nested: { list: [1, true, "three"] } }, "p10d-json");
+        return waitForCacheValue("p10d-json");
+    });
+    await runStep("getValueFromCache", async () => {
         const val = await grab("p10d-json");
         if (!val || !val.nested || val.nested.list[0] !== 1)
             throw new Error("Cache retrieved value mismatch");
         return val;
     });
-    await runStep("fx.getKeyValues", () => rob());
-    await runStep("fx.deleteFromCache", () => toss("p10d-json"));
-    await runStep("fx.getValueFromCache", () => grab("p10d-json").catch((err) => `expected miss: ${err}`));
+    await runStep("getKeyValues", () => rob());
+    await runStep("deleteFromCache", () => toss("p10d-json"));
+    await runStep("getValueFromCache", () => grab("p10d-json").catch((err) => `expected miss: ${err}`));
 
     // Process execution returning [stdout, stderr, exitCode]
-    await runStep("fx.execute", async () => {
+    await runStep("execute", async () => {
         const res = await exec("echo hotoe-stdout");
         if (!Array.isArray(res) || res.length !== 3 || res[0].trim() !== "hotoe-stdout" || res[2] !== "0")
             throw new Error(`Expected [stdout, stderr, exitCode] array, got: ${JSON.stringify(res)}`);
         return res;
     });
-    await runStep("fx.execute", async () => {
+    await runStep("execute", async () => {
         const res = await exec("echo hotoe-stderr 1>&2");
         if (!Array.isArray(res) || res.length !== 3 || res[1].trim() !== "hotoe-stderr" || res[2] !== "0")
             throw new Error(`Expected stderr output in array, got: ${JSON.stringify(res)}`);
         return res;
     });
-    await runStep("fx.execute", async () => {
+    await runStep("execute", async () => {
         const res = await exec("exit /b 7");
         if (!Array.isArray(res) || res[2] !== "7")
             throw new Error(`Expected exitCode '7', got: ${JSON.stringify(res)}`);
         return res;
     });
-    await runStep("fx.execute", () => exec("ping -n 6 127.0.0.1 >nul", { timeout: 500 }).catch((error) => `timeout: ${error}`));
+    await runStep("execute", () => exec("ping -n 6 127.0.0.1 >nul", { timeout: 500 }).catch((error) => `timeout: ${error}`));
 
     // Daemon execution resolving directly to numeric PID
-    const daemonPid = await runStep("fx.execute", async () => {
+    const daemonPid = await runStep("execute", async () => {
         const pid = await exec("ping -t 127.0.0.1", { daemon: true });
         if (typeof pid !== "number" || pid <= 0)
             throw new Error(`Expected numeric daemon PID, got: ${JSON.stringify(pid)}`);
         return pid;
     });
-    await runStep("fx.getDaemons", async () => {
+    await runStep("getDaemons", async () => {
         const list = await getDaemons();
         if (!Array.isArray(list) || !list.some((d) => d.pid === daemonPid))
             throw new Error(`Daemon ${daemonPid} not found in daemon list`);
         return list;
     });
-    await runStep("fx.killDaemon", () => kill(daemonPid));
-    await runStep("fx.killDaemon", () => kill(999999).catch((error) => `invalid daemon: ${error}`));
+    await runStep("killDaemon", () => kill(daemonPid));
+    await runStep("killDaemon", () => kill(999999).catch((error) => `invalid daemon: ${error}`));
 
     // Hotkeys
-    await runStep("fx.registerHotkey", () => hotkey("CTRL+ALT+H", "p10dHotkey"));
-    await runStep("fx.registerHotkey", () => hotkey("CTRL+ALT+H", "p10dHotkey").catch((err) => `duplicate: ${err}`));
-    await runStep("fx.registerHotkey", () => hotkey("INVALID_SHORTCUT", "p10dInvalid").catch((err) => `invalid: ${err}`));
+    await runStep("registerHotkey", () => hotkey("CTRL+ALT+H", "p10dHotkey"));
+    await runStep("registerHotkey", () => hotkey("CTRL+ALT+H", "p10dHotkey").catch((err) => `duplicate: ${err}`));
+    await runStep("registerHotkey", () => hotkey("INVALID_SHORTCUT", "p10dInvalid").catch((err) => `invalid: ${err}`));
 
     // Security: Iframe boundary verification
     await runStep("security.iframeBoundary", async () => {
@@ -403,17 +527,25 @@ async function runConformance() {
     });
 
     // Cleanup & Error cases
-    await runStep("fx.removeFile", () => remove(textPath));
-    await runStep("fx.removeFile", () => remove(binaryPath));
-    await runStep("fx.requestFileContent", () => read("$CACHE/p10d/reference/nonexistent.txt").catch((err) => `missing file: ${err}`));
-    await runStep("fx.unknown", () => fx.invoke("fx.unknown").catch((error) => `unknown capability: ${error}`));
+    await runStep("removeFile", () => remove(textPath));
+    await runStep("removeFile", () => remove(binaryPath));
+    await runStep("readFile", () => read("$CACHE/p10d/reference/nonexistent.txt").catch((err) => `missing file: ${err}`));
+    await runStep("unknown", () => fx._callWithPromise("unknownCapability").catch((error) => `unknown capability: ${error}`));
+    await runStep("malformed", () => expectMalformedFxAPICall());
+
+    await runStep("writeFile", () => write(resultPath, JSON.stringify({
+        ok: true,
+        startedAt,
+        finishedAt: new Date().toISOString()
+    })));
 }
 
 function invokeAction(action) {
-    if (action === "ping") return fx.ping();
-    if (action === "version") return fx.version();
     if (action === "sirs") return SIRs();
-    if (action === "push") return push("Hello from P10D");
+    if (action === "push")
+{
+    return push("Hello from P10D");
+}
     if (action === "open") return openExternal("https://github.com/FaultedSapiens/Hotoe-Windows");
     if (action === "run") return runConformance();
     if (action === "close") return CLOSE();
@@ -442,8 +574,9 @@ function wireRuntimeEvents() {
     });
 
     window.addEventListener("busMessage", (event) => {
-        document.getElementById("busState").textContent = shortJson(event.detail);
-    });
+    document.getElementById("busState").textContent =
+        "BUS: " + String(event.detail);
+});
 
     window.addEventListener("p10dHotkey", () => {
         document.getElementById("busState").textContent = "p10dHotkey";
@@ -459,7 +592,7 @@ seedAmbientParticles();
 requestAnimationFrame(animate);
 
 window.addEventListener("DOMContentLoaded", () => {
-    SIRs().catch(() => {});
+    SIRs();
     runConformance().catch((error) => {
         document.getElementById("busState").textContent = String(error);
     });

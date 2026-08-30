@@ -27,17 +27,25 @@ RuntimeResponse InvokeCapability(
 
     if(!capability)
     {
-        return
-        {
-            request.id,
-            false,
-            L"",
-            L"Unknown capability"
-        };
+        RuntimeResponse response{};
+        response.id = request.id;
+        response.callId = request.callId;
+        response.ok = false;
+        response.result = L"";
+        response.error = L"Unknown capability";
+        return response;
     }
 
-    return capability->function(
-        runtime,
-        request
-    );
+    RuntimeResponse response =
+        capability->function(
+            runtime,
+            request
+        );
+
+    if (response.callId.empty())
+    {
+        response.callId = request.callId;
+    }
+
+    return response;
 }

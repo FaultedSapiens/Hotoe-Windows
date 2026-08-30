@@ -14,6 +14,7 @@ RuntimeResponse RecalculateInputRegions(
         return
         {
             request.id,
+            request.callId,
             true,
             L"requested",
             L""
@@ -23,6 +24,7 @@ RuntimeResponse RecalculateInputRegions(
     return
     {
         request.id,
+        request.callId,
         false,
         L"",
         L"Input-region recalculation is unavailable"

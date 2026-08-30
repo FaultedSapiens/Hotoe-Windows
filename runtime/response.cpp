@@ -51,6 +51,11 @@ std::wstring SerializeResponse(
     const RuntimeResponse& response
 )
 {
+    const std::wstring callId =
+        response.callId.empty()
+            ? L""
+            : L",\"callId\":\"" + EscapeJsonString(response.callId) + L"\"";
+
     if (response.ok)
     {
         const std::wstring result =
@@ -61,6 +66,7 @@ std::wstring SerializeResponse(
         return
             L"{\"id\":"
             + std::to_wstring(response.id)
+            + callId
             + L",\"ok\":true,\"result\":"
             + result
             + L"}";
@@ -69,6 +75,7 @@ std::wstring SerializeResponse(
     return
         L"{\"id\":"
         + std::to_wstring(response.id)
+        + callId
         + L",\"ok\":false,\"error\":\""
         + EscapeJsonString(response.error)
         + L"\"}";

@@ -6,6 +6,9 @@
 #include "../../runtime/runtime.h"
 #include "../../runtime/dispatcher.h"
 #include "../../runtime/ipc/backend.h"
+#include "../../runtime/ipc/bus.h"
+#include "../../runtime/cache/cache.h"
+#include "../../runtime/utilities/utilities.h"
 #include "../../runtime/ipc/message.h"
 #include "../../runtime/filesystem/backend.h"
 #include "../../runtime/cache/backend.h"
@@ -1947,7 +1950,16 @@ hr = gWebView->add_WebMessageReceived(
 
             LPWSTR source = nullptr;
 
-            if (SUCCEEDED(args->get_Source(&source)) && source)
+            if (FAILED(args->get_Source(&source)) || !source)
+            {
+                sender->PostWebMessageAsJson(
+                    L"{\"id\":0,\"ok\":false,\"error\":\"Untrusted message source\"}"
+                );
+
+                return S_OK;
+            }
+
+            if (source)
             {
                 std::wstring sourceUrl(source);
                 CoTaskMemFree(source);
@@ -1985,66 +1997,291 @@ hr = gWebView->add_WebMessageReceived(
 
             CoTaskMemFree(rawJson);
 
-            /* -----------------------------
-               Parse request id
-            ----------------------------- */
+            /* ------------------------------------------------------------
+               Check if message contains fxAPICall
+            ------------------------------------------------------------ */
+            size_t fxApiPos =
+                FindJsonValueStart(json, L"fxAPICall");
 
-            RuntimeRequest request{};
-
-double idNumber = 0;
-
-if(
-    !ExtractJsonNumber(
-        json,
-        L"id",
-        idNumber
-    )
-)
+            if (fxApiPos == std::wstring::npos)
 {
-    sender->PostWebMessageAsJson(
-        L"{\"id\":0,\"ok\":false,\"error\":\"Malformed request id\"}"
-    );
+    /*
+        Ordinary WebView2 message (NOT fxAPICall).
 
-    return S_OK;
-}
+        get_WebMessageAsJson() returns a JSON representation of the posted value.
+        For postMessage("Hello"), json is `"Hello"` (JSON string literal).
+        For postMessage({a:1}), json is `"{\"a\":1}"` (JSON-encoded JSON string).
 
-request.id =
-    static_cast<int>(idNumber);
+        Decode the outer JSON string, then try to parse the inner as JSON.
+        If inner is valid JSON object/array, forward it; otherwise forward the string.
+    */
 
-if(
-    !ExtractJsonString(
-        json,
-        L"method",
-        request.capability
+    std::wstring data = json;
+
+    if (
+        !data.empty() &&
+        data.front() == L'"' &&
+        data.back() == L'"'
     )
-)
-{
-    sender->PostWebMessageAsJson(
-        L"{\"id\":0,\"ok\":false,\"error\":\"Malformed request method\"}"
-    );
+    {
+        std::wstring decoded;
+        size_t pos = 0;
+        while (pos < data.length() && iswspace(data[pos])) ++pos;
+        if (pos < data.length() && data[pos] == L'"')
+        {
+            size_t i = pos + 1;
+            std::wstring unescaped;
+            while (i < data.length())
+            {
+                wchar_t ch = data[i++];
+                if (ch == L'"')
+                {
+                    decoded = unescaped;
+                    break;
+                }
+                if (ch == L'\\' && i < data.length())
+                {
+                    wchar_t esc = data[i++];
+                    switch (esc)
+                    {
+                        case L'"': unescaped.push_back(L'"'); break;
+                        case L'\\': unescaped.push_back(L'\\'); break;
+                        case L'/': unescaped.push_back(L'/'); break;
+                        case L'b': unescaped.push_back(L'\b'); break;
+                        case L'f': unescaped.push_back(L'\f'); break;
+                        case L'n': unescaped.push_back(L'\n'); break;
+                        case L'r': unescaped.push_back(L'\r'); break;
+                        case L't': unescaped.push_back(L'\t'); break;
+                        default: unescaped.push_back(esc); break;
+                    }
+                }
+                else
+                {
+                    unescaped.push_back(ch);
+                }
+            }
+            data = decoded;
+        }
 
-    return S_OK;
-}
+        if (
+            !data.empty() &&
+            (data.front() == L'{' || data.front() == L'[')
+        )
+        {
+            std::wstring test;
+            if (ExtractJsonValue(data, 0, test))
+            {
+                // data is valid JSON object/array, keep it as-is
+            }
+            else
+            {
+                // Not valid JSON object/array, forward as string
+            }
+        }
+    }
 
-request.json = json;
-
-RuntimeResponse response =
-    InvokeCapability(
+    PushStringToBus(
         gRuntime,
-        request
+        data
     );
 
-std::wstring reply =
-    SerializeResponse(response);
+    return S_OK;
+}
 
-sender->PostWebMessageAsJson(
+            /* ------------------------------------------------------------
+               Extract the fxAPICall inner object for parsing.
+               Wire format: { "fxAPICall": { ...inner... } }
+            ------------------------------------------------------------ */
+            std::wstring fxApiCallJson;
+            if (!ExtractJsonValue(json, fxApiPos, fxApiCallJson))
+            {
+                sender->PostWebMessageAsJson(
+                    L"{\"id\":0,\"ok\":false,\"error\":\"Malformed fxAPICall object\"}"
+                );
+                return S_OK;
+            }
 
-    reply.c_str()
+            /* ------------------------------------------------------------
+               Direct / Non-Promise Forms (parsed from fxAPICall inner object):
+               1. { "RIR": true }
+               2. { "CLOSE": true }
+               3. { "BROWSE": "..." }
+               4. { "STORE": { "data": ..., "key": "..." } }
+            ------------------------------------------------------------ */
 
-);
+            bool rir = false;
+            if (ExtractJsonBool(fxApiCallJson, L"RIR", rir) && rir)
+            {
+                if (gRuntimeHost.recalculateInputRegions)
+                {
+                    gRuntimeHost.recalculateInputRegions(gRuntime);
+                }
+                return S_OK;
+            }
+
+            bool close = false;
+            if (ExtractJsonBool(fxApiCallJson, L"CLOSE", close) && close)
+            {
+                if (gRuntimeHost.closeApplication)
+                {
+                    gRuntimeHost.closeApplication(gRuntime);
+                }
+                return S_OK;
+            }
+
+            std::wstring browseTarget;
+            if (ExtractJsonString(fxApiCallJson, L"BROWSE", browseTarget))
+            {
+                std::wstring error;
+                RuntimeOpenExternal(gRuntime, browseTarget, error);
+                return S_OK;
+            }
+
+            size_t storePos =
+                FindJsonValueStart(fxApiCallJson, L"STORE");
+
+            if (storePos != std::wstring::npos)
+            {
+                std::wstring storeObjectJson;
+                if (ExtractJsonValue(fxApiCallJson, storePos, storeObjectJson))
+                {
+                    std::wstring key;
+                    std::wstring dataJson;
+                    ExtractJsonString(storeObjectJson, L"key", key);
+
+                    RuntimeRequest req{};
+                    req.json = storeObjectJson;
+                    req.GetJsonValue(L"data", dataJson);
+
+                    if (!key.empty() && !dataJson.empty())
+                    {
+                        std::wstring error;
+                        RuntimeCacheSave(gRuntime, key, dataJson, error);
+                    }
+                }
+                return S_OK;
+            }
+
+            /* ------------------------------------------------------------
+               Promise Form (parsed from fxAPICall inner object):
+               {
+                   "action": "...",
+                   "callId": "...",
+                   "payload": { ... }
+               }
+            ------------------------------------------------------------ */
+
+            std::wstring action;
+            ExtractJsonString(fxApiCallJson, L"action", action);
+
+            std::wstring callId;
+            if (!ExtractJsonString(fxApiCallJson, L"callId", callId))
+            {
+                double callIdNumber = 0.0;
+                if (ExtractJsonNumber(fxApiCallJson, L"callId", callIdNumber))
+                {
+                    callId = std::to_wstring(static_cast<long long>(callIdNumber));
+                }
+            }
+
+            if (callId.empty())
+            {
+                double idNumber = 0.0;
+                if (ExtractJsonNumber(fxApiCallJson, L"id", idNumber))
+                {
+                    callId = std::to_wstring(static_cast<long long>(idNumber));
+                }
+            }
+
+            if (action.empty())
+            {
+                ExtractJsonString(fxApiCallJson, L"method", action);
+            }
+
+            std::wstring payloadJson;
+            RuntimeRequest request{};
+            request.id = 0;
+            request.callId = callId;
+            request.capability = action;
+            request.json = fxApiCallJson;
+
+            if (action.empty() || callId.empty())
+            {
+                if (!callId.empty())
+                {
+                    std::wstring script =
+                        L"if (window.fx && window.fx._resolvePromise) { window.fx._resolvePromise(" +
+                        ToJavaScriptStringLiteral(callId) +
+                        L", \"Malformed fxAPICall\", null); }";
+
+                    sender->ExecuteScript(
+                        script.c_str(),
+                        nullptr
+                    );
+                }
+                return S_OK;
+            }
+
+            if (request.GetJsonValue(L"payload", payloadJson))
+            {
+                request.json = payloadJson;
+            }
+
+            RuntimeResponse response =
+                InvokeCapability(
+                    gRuntime,
+                    request
+                );
+
+            std::wstring errorJs;
+            std::wstring resultJs;
+
+            if (response.ok)
+            {
+                errorJs = L"null";
+                if (response.resultIsJson)
+                {
+                    resultJs =
+                        response.result.empty()
+                            ? L"null"
+                            : response.result;
+                }
+                else
+                {
+                    resultJs =
+                        ToJavaScriptStringLiteral(response.result);
+                }
+            }
+            else
+            {
+                std::wstring err =
+                    response.error.empty()
+                        ? L"Capability invocation failed"
+                        : response.error;
+
+                errorJs =
+                    ToJavaScriptStringLiteral(err);
+
+                resultJs = L"null";
+            }
+
+            std::wstring script =
+                L"if (window.fx && window.fx._resolvePromise) { window.fx._resolvePromise(" +
+                ToJavaScriptStringLiteral(callId) + L", " +
+                errorJs + L", " +
+                resultJs + L"); }";
+
+            sender->ExecuteScript(
+                script.c_str(),
+                nullptr
+            );
+
             std::wcout
-                << L"TX --> "
-                << reply
+                << L"TX --> resolvePromise("
+                << callId
+                << L", "
+                << (response.ok ? L"ok" : response.error)
+                << L")"
                 << std::endl;
 
             return S_OK;

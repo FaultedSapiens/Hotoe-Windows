@@ -18,11 +18,8 @@ call :compile runtime\response.cpp runtime_response
 call :compile runtime\request.cpp runtime_request
 call :compile runtime\dispatcher.cpp runtime_dispatcher
 call :compile runtime\capabilities\capabilities.cpp runtime_capabilities_registry
-call :compile runtime\capabilities\ping.cpp runtime_capabilities_ping
-call :compile runtime\capabilities\version.cpp runtime_capabilities_version
 call :compile runtime\capabilities\close.cpp runtime_capabilities_close
 call :compile runtime\capabilities\sirs.cpp runtime_capabilities_sirs
-call :compile runtime\capabilities\ipc.cpp runtime_capabilities_ipc
 call :compile runtime\capabilities\filesystem.cpp runtime_capabilities_filesystem
 call :compile runtime\capabilities\cache.cpp runtime_capabilities_cache
 call :compile runtime\capabilities\process.cpp runtime_capabilities_process

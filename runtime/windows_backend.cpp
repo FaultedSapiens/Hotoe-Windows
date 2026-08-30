@@ -1164,18 +1164,6 @@ bool WindowsRegisterHotkey(
     return true;
 }
 
-bool WindowsLocalBusAddress(
-    Runtime&,
-    std::wstring& address
-)
-{
-    // The Windows backend does not expose a separate OS-level local bus
-    // endpoint. The runtime's IPC is implemented via the in-process
-    // WebView2 postMessage/dispatch path. Report unavailable so the
-    // capability layer can surface a proper error instead of a fake URL.
-    address.clear();
-    return false;
-}
 }
 
 void InitializeWindowsRuntimeBackends(
@@ -1201,7 +1189,6 @@ void InitializeWindowsRuntimeBackends(
 
     utilities.openExternal = WindowsOpenExternal;
     utilities.registerHotkey = WindowsRegisterHotkey;
-    utilities.localBusAddress = WindowsLocalBusAddress;
 }
 
 bool WindowsRuntimeHandleHotkey(

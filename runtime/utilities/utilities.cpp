@@ -29,15 +29,3 @@ bool RuntimeRegisterHotkey(
         runtime.host->utilityBackend->registerHotkey &&
         runtime.host->utilityBackend->registerHotkey(runtime, shortcut, eventName, error);
 }
-
-bool RuntimeLocalBusAddress(
-    Runtime& runtime,
-    std::wstring& address
-)
-{
-    return
-        runtime.host &&
-        runtime.host->utilityBackend &&
-        runtime.host->utilityBackend->localBusAddress &&
-        runtime.host->utilityBackend->localBusAddress(runtime, address);
-}

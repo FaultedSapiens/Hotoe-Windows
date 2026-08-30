@@ -13,8 +13,3 @@ RuntimeResponse RegisterHotkeyCapability(
     Runtime&,
     const RuntimeRequest&
 );
-
-RuntimeResponse LocalBusAddressCapability(
-    Runtime&,
-    const RuntimeRequest&
-);

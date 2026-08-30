@@ -16,8 +16,3 @@ bool RuntimeRegisterHotkey(
     const std::wstring& eventName,
     std::wstring& error
 );
-
-bool RuntimeLocalBusAddress(
-    Runtime& runtime,
-    std::wstring& address
-);

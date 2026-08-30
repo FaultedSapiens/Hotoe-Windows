@@ -2,31 +2,24 @@
 
 const Capability gCapabilities[] =
 {
-    { L"fx.ping",                      Ping                     },
-    { L"fx.version",                   Version                  },
-    { L"fx.close",                     Close                    },
+    // Canonical Hotoe v1.1 wire actions
+    { L"readFile",                     RequestFileContent       },
+    { L"writeFile",                    WriteFileCapability      },
+    { L"removeFile",                   RemoveFileCapability     },
+    { L"scanDirectory",                ScanDirectory            },
+    { L"execute",                      ExecuteCommand           },
+    { L"killDaemon",                   KillDaemonCapability     },
+    { L"getDaemons",                   GetDaemonsCapability     },
+    { L"getValueFromCache",            GetValueFromCache        },
+    { L"getKeyValues",                 GetKeyValues             },
+    { L"deleteFromCache",              DeleteFromCache          },
+    { L"registerHotkey",               RegisterHotkeyCapability },
 
-    { L"fx.closeApplication",          Close                    },
-    { L"fx.recalculateInputRegions",   RecalculateInputRegions  },
-    { L"fx.pushString",                PushString               },
-
-    { L"fx.requestFileContent",        RequestFileContent       },
-    { L"fx.writeFile",                 WriteFileCapability      },
-    { L"fx.removeFile",                RemoveFileCapability     },
-    { L"fx.scanDirectory",             ScanDirectory            },
-
-    { L"fx.saveToCache",               SaveToCache              },
-    { L"fx.getValueFromCache",         GetValueFromCache        },
-    { L"fx.getKeyValues",              GetKeyValues             },
-    { L"fx.deleteFromCache",           DeleteFromCache          },
-
-    { L"fx.execute",                   ExecuteCommand           },
-    { L"fx.getDaemons",                GetDaemonsCapability     },
-    { L"fx.killDaemon",                KillDaemonCapability     },
-
-    { L"fx.openExternal",              OpenExternalCapability   },
-    { L"fx.registerHotkey",            RegisterHotkeyCapability },
-    { L"fx.localBusAddress",           LocalBusAddressCapability}
+    // Direct / non-promise wire forms
+    { L"RIR",                          RecalculateInputRegions  },
+    { L"CLOSE",                        Close                    },
+    { L"BROWSE",                       OpenExternalCapability   },
+    { L"STORE",                        SaveToCache              }
 };
 
 const size_t gCapabilityCount =

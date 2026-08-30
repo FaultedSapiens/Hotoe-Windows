@@ -197,28 +197,91 @@ bool RuntimeRequest::GetJsonValue(
     if (position == std::wstring::npos)
         return false;
 
-    bool inString = false;
-    bool escaped = false;
-    int objectDepth = 0;
-    int arrayDepth = 0;
+    return ExtractJsonValue(json, position, value);
+}
 
-    for (size_t i = position; i < json.length(); ++i)
+bool ExtractJsonValue(
+    const std::wstring& json,
+    size_t startPos,
+    std::wstring& value
+)
+{
+    size_t position = startPos;
+
+    while (
+        position < json.length() &&
+        iswspace(json[position])
+    )
     {
-        wchar_t ch = json[i];
+        ++position;
+    }
 
-        if (inString)
+    if (position >= json.length())
+        return false;
+
+    wchar_t first = json[position];
+
+    if (first == L'"')
+    {
+        size_t i = position + 1;
+        while (i < json.length())
         {
-            if (escaped)
+            wchar_t ch = json[i++];
+            if (ch == L'"')
             {
-                escaped = false;
+                value = json.substr(position, i - position);
+                return true;
             }
-            else if (ch == L'\\')
+            if (ch == L'\\' && i < json.length())
             {
-                escaped = true;
+                ++i;
             }
-            else if (ch == L'"')
+        }
+        return false;
+    }
+
+    if (first == L'{' || first == L'[')
+    {
+        bool inString = false;
+        bool escaped = false;
+        int objectDepth = 0;
+        int arrayDepth = 0;
+
+        for (size_t i = position; i < json.length(); ++i)
+        {
+            wchar_t ch = json[i];
+
+            if (inString)
             {
-                inString = false;
+                if (escaped)
+                {
+                    escaped = false;
+                }
+                else if (ch == L'\\')
+                {
+                    escaped = true;
+                }
+                else if (ch == L'"')
+                {
+                    inString = false;
+                }
+                continue;
+            }
+
+            if (ch == L'"')
+            {
+                inString = true;
+                continue;
+            }
+
+            if (ch == L'{')
+                ++objectDepth;
+            else if (ch == L'}')
+            {
+                if (objectDepth == 0)
+                    break;
+
+                --objectDepth;
 
                 if (objectDepth == 0 && arrayDepth == 0)
                 {
@@ -226,62 +289,54 @@ bool RuntimeRequest::GetJsonValue(
                     return true;
                 }
             }
-
-            continue;
-        }
-
-        if (ch == L'"')
-        {
-            inString = true;
-            continue;
-        }
-
-        if (ch == L'{')
-            ++objectDepth;
-        else if (ch == L'}')
-        {
-            if (objectDepth == 0)
-                break;
-
-            --objectDepth;
-
-            if (objectDepth == 0 && arrayDepth == 0)
+            else if (ch == L'[')
+                ++arrayDepth;
+            else if (ch == L']')
             {
-                value = json.substr(position, i - position + 1);
-                return true;
+                if (arrayDepth == 0)
+                    break;
+
+                --arrayDepth;
+
+                if (objectDepth == 0 && arrayDepth == 0)
+                {
+                    value = json.substr(position, i - position + 1);
+                    return true;
+                }
             }
         }
-        else if (ch == L'[')
-            ++arrayDepth;
-        else if (ch == L']')
-        {
-            if (arrayDepth == 0)
-                break;
 
-            --arrayDepth;
-
-            if (objectDepth == 0 && arrayDepth == 0)
-            {
-                value = json.substr(position, i - position + 1);
-                return true;
-            }
-        }
-        else if (
-            objectDepth == 0 &&
-            arrayDepth == 0 &&
-            (ch == L',' || ch == L'}' || ch == L']')
-        )
-        {
-            value = json.substr(position, i - position);
-
-            while (!value.empty() && iswspace(value.back()))
-                value.pop_back();
-
-            return !value.empty();
-        }
+        return false;
     }
 
-    value = json.substr(position);
+    if (first == L't' && json.compare(position, 4, L"true") == 0)
+    {
+        value = L"true";
+        return true;
+    }
+
+    if (first == L'f' && json.compare(position, 5, L"false") == 0)
+    {
+        value = L"false";
+        return true;
+    }
+
+    if (first == L'n' && json.compare(position, 4, L"null") == 0)
+    {
+        value = L"null";
+        return true;
+    }
+
+    size_t end = position;
+    while (end < json.length())
+    {
+        wchar_t ch = json[end];
+        if (iswspace(ch) || ch == L',' || ch == L'}' || ch == L']')
+            break;
+        ++end;
+    }
+
+    value = json.substr(position, end - position);
 
     while (!value.empty() && iswspace(value.back()))
         value.pop_back();

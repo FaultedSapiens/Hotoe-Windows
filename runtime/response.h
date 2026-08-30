@@ -6,6 +6,8 @@ struct RuntimeResponse
 {
     int id = 0;
 
+    std::wstring callId;
+
     bool ok = false;
 
     std::wstring result;

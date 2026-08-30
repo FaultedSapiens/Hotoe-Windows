@@ -1,10 +1,24 @@
 #pragma once
 
 #include <string>
+#include <cstddef>
+
+size_t FindJsonValueStart(
+    const std::wstring& json,
+    const std::wstring& key
+);
+
+bool ExtractJsonValue(
+    const std::wstring& json,
+    size_t startPos,
+    std::wstring& value
+);
 
 struct RuntimeRequest
 {
     int id = 0;
+
+    std::wstring callId;
 
     std::wstring capability;
 

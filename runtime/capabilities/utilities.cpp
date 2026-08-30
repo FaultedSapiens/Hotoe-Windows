@@ -9,15 +9,20 @@ RuntimeResponse OpenExternalCapability(
 {
     std::wstring target;
 
-    if (!request.GetString(L"target", target))
-        return { request.id, false, L"", L"Missing external target" };
+    if (!request.GetString(L"target", target) &&
+        !request.GetString(L"uri", target) &&
+        !request.GetString(L"url", target) &&
+        !request.GetString(L"BROWSE", target))
+    {
+        return { request.id, request.callId, false, L"", L"Missing external target" };
+    }
 
     std::wstring error;
 
     if (RuntimeOpenExternal(runtime, target, error))
-        return { request.id, true, L"", L"" };
+        return { request.id, request.callId, true, L"", L"" };
 
-    return { request.id, false, L"", error.empty() ? L"Open external failed" : error };
+    return { request.id, request.callId, false, L"", error.empty() ? L"Open external failed" : error };
 }
 
 RuntimeResponse RegisterHotkeyCapability(
@@ -28,29 +33,16 @@ RuntimeResponse RegisterHotkeyCapability(
     std::wstring shortcut;
     std::wstring eventName;
 
-    if (!request.GetString(L"shortcut", shortcut))
-        return { request.id, false, L"", L"Missing hotkey shortcut" };
+    if (!request.GetString(L"accelerator", shortcut) && !request.GetString(L"shortcut", shortcut))
+        return { request.id, request.callId, false, L"", L"Missing hotkey shortcut" };
 
-    if (!request.GetString(L"event", eventName))
-        return { request.id, false, L"", L"Missing hotkey event" };
+    if (!request.GetString(L"eventName", eventName) && !request.GetString(L"event", eventName))
+        return { request.id, request.callId, false, L"", L"Missing hotkey event" };
 
     std::wstring error;
 
     if (RuntimeRegisterHotkey(runtime, shortcut, eventName, error))
-        return { request.id, true, L"", L"" };
+        return { request.id, request.callId, true, L"", L"" };
 
-    return { request.id, false, L"", error.empty() ? L"Hotkey registration failed" : error };
-}
-
-RuntimeResponse LocalBusAddressCapability(
-    Runtime& runtime,
-    const RuntimeRequest& request
-)
-{
-    std::wstring address;
-
-    if (RuntimeLocalBusAddress(runtime, address))
-        return { request.id, true, address, L"" };
-
-    return { request.id, false, L"", L"Local bus address is unavailable" };
+    return { request.id, request.callId, false, L"", error.empty() ? L"Hotkey registration failed" : error };
 }
