@@ -37,15 +37,18 @@ int gNextHotkeyId = 1000;
 HANDLE CreateProcessJob(HANDLE hProcess)
 {
     HANDLE hJob = CreateJobObjectW(nullptr, nullptr);
-    if (hJob)
+    if (!hJob)
+        return nullptr;
+
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
+    jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli)) ||
+        !AssignProcessToJobObject(hJob, hProcess))
     {
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
-        jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if (SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli)))
-        {
-            AssignProcessToJobObject(hJob, hProcess);
-        }
+        CloseHandle(hJob);
+        return nullptr;
     }
+
     return hJob;
 }
 
@@ -421,6 +424,19 @@ std::wstring CacheRoot()
         root = L".";
 
     return (std::filesystem::path(root) / L"Hotoe" / L"Cache" / L"default").wstring();
+}
+
+void EnsureApplicationFolders()
+{
+    const std::wstring config = ResolvePathAlias(L"$CONFIG");
+    const std::wstring data = ResolvePathAlias(L"$DATA");
+    const std::wstring cache = ResolvePathAlias(L"$CACHE");
+    std::error_code ec;
+    if (!config.empty()) std::filesystem::create_directories(config, ec);
+    ec.clear();
+    if (!data.empty()) std::filesystem::create_directories(data, ec);
+    ec.clear();
+    if (!cache.empty()) std::filesystem::create_directories(cache, ec);
 }
 
 bool ReadCacheFile(
@@ -817,12 +833,19 @@ bool CreateChildProcess(
 
     if (capture)
     {
-        if (
-            !CreatePipe(&stdoutRead, &stdoutWrite, &security, 0) ||
-            !CreatePipe(&stderrRead, &stderrWrite, &security, 0)
-        )
+        if (!CreatePipe(&stdoutRead, &stdoutWrite, &security, 0))
         {
             error = L"Pipe creation failed";
+            return false;
+        }
+
+        if (!CreatePipe(&stderrRead, &stderrWrite, &security, 0))
+        {
+            error = L"Pipe creation failed";
+            CloseHandle(stdoutRead);
+            CloseHandle(stdoutWrite);
+            stdoutRead = nullptr;
+            stdoutWrite = nullptr;
             return false;
         }
 
@@ -901,6 +924,18 @@ bool WindowsExecute(
         return false;
 
     HANDLE job = CreateProcessJob(process.hProcess);
+
+    if (!job)
+    {
+        const DWORD jobError = GetLastError();
+        TerminateProcess(process.hProcess, 1);
+        WaitForSingleObject(process.hProcess, 5000);
+        CloseHandle(process.hProcess);
+        if (stdoutRead) CloseHandle(stdoutRead);
+        if (stderrRead) CloseHandle(stderrRead);
+        error = L"Process Job Object setup failed with error " + std::to_wstring(jobError);
+        return false;
+    }
 
     if (daemon)
     {
@@ -1040,22 +1075,28 @@ bool WindowsKillDaemon(
         return false;
     }
 
+    bool stopped = false;
     if (found->job)
     {
-        TerminateJobObject(found->job, 0);
+        if (TerminateJobObject(found->job, 0) && found->process)
+            stopped = WaitForSingleObject(found->process, 5000) == WAIT_OBJECT_0;
         CloseHandle(found->job);
         found->job = nullptr;
     }
 
     if (found->process)
     {
-        if (!TerminateProcess(found->process, 0))
+        if (!stopped && !TerminateProcess(found->process, 0))
         {
-            error = L"TerminateProcess failed with error " + std::to_wstring(GetLastError());
-            return false;
+            if (WaitForSingleObject(found->process, 0) != WAIT_OBJECT_0)
+            {
+                error = L"Daemon termination failed with error " + std::to_wstring(GetLastError());
+                return false;
+            }
         }
 
-        WaitForSingleObject(found->process, 5000);
+        if (!stopped)
+            WaitForSingleObject(found->process, 5000);
         CloseHandle(found->process);
         found->process = nullptr;
     }
@@ -1173,6 +1214,8 @@ void InitializeWindowsRuntimeBackends(
     RuntimeUtilityBackend& utilities
 )
 {
+    EnsureApplicationFolders();
+
     filesystem.readFile = WindowsReadFile;
     filesystem.writeFile = WindowsWriteFile;
     filesystem.removeFile = WindowsRemoveFile;

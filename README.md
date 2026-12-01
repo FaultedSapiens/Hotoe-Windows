@@ -7,7 +7,7 @@
 
 - [Linux (Wayland Session)](https://github.com/KartofellFirst/Hotoe-Wayland) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{orange}alpha}$$
 - [MacOS](https://github.com/KartofellFirst/Hotoe-MacOS) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{yellow}planned}$$
-- [Windows](https://github.com/FaultedSapiens/Hotoe-Windows) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{yellow}planned}$$
+- [Windows](https://github.com/FaultedSapiens/Hotoe-Windows) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{orange}alpha}$$
 
 ---
 ## You are going to read
@@ -42,6 +42,12 @@
 ---
 ## Windows Prototype 10
 
-Prototype 10 completes the current Windows Fluent-X prototype path and ships a final reference EWA.
+The current Windows implementation is the Prototype 10 capability runtime on
+`prototype/10b-capability-wip`. Its reference EWA remains in
+`prototypes/09d/execute` for continuity with the earlier prototype work; that
+directory name does not identify the current implementation version.
+
+Run `build.bat` from the repository root to clean-build the x64 MSVC target and
+launch the reference EWA. Pass `-NoRun` to build without launching it.
 
 - [P10 Fluent-X conformance matrix](docs/P10-FLUENT-X-CONFORMANCE.md)
