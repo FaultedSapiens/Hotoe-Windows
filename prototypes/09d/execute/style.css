@@ -1,0 +1,397 @@
+:root {
+    color-scheme: dark;
+    --paper: #070909;
+    --ink: #edf4ec;
+    --dim: #90a398;
+    --line: #254039;
+    --line-soft: #16241f;
+    --gold: #d6bf7a;
+    --blue: #76b8ff;
+    --green: #64f2a7;
+    --red: #ff6777;
+    --violet: #bca7ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+body {
+    overflow: auto;
+}
+
+#mathematicalField {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+#paper {
+    position: relative;
+    z-index: 1;
+    width: min(1240px, calc(100vw - 36px));
+    margin: 0 auto;
+    padding: 30px 0 56px;
+}
+
+.proposition {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    column-gap: 34px;
+    align-items: baseline;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 22px;
+}
+
+.folio {
+    color: var(--gold);
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+h1 {
+    max-width: 980px;
+    font-size: 56px;
+    line-height: 1.02;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.proposition p {
+    grid-column: 2;
+    max-width: 860px;
+    margin-top: 18px;
+    color: #cad8cf;
+    font-size: 19px;
+    line-height: 1.55;
+}
+
+h2 {
+    font-size: 25px;
+    line-height: 1.15;
+    font-weight: 500;
+}
+
+.runtime-section {
+    margin: 18px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+#runtimeGraph {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1280 / 680;
+}
+
+.tiling-line {
+    stroke: rgba(86, 132, 118, .24);
+    stroke-width: 1;
+    fill: none;
+}
+
+.tiling-circle {
+    stroke: rgba(214, 191, 122, .18);
+    stroke-width: 1;
+    fill: none;
+}
+
+.braid {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: .54;
+}
+
+.runtime-edge {
+    fill: none;
+    stroke: #315248;
+    stroke-width: 1.6;
+    marker-end: url(#arrow);
+}
+
+#arrow path {
+    fill: #315248;
+}
+
+.node-orbit {
+    fill: rgba(8, 14, 13, .86);
+    stroke: #48695d;
+    stroke-width: 1.5;
+}
+
+.node-ring {
+    fill: none;
+    stroke: rgba(214, 191, 122, .44);
+    stroke-width: 1;
+}
+
+.node-title,
+.node-subtitle,
+.annotation,
+button,
+table,
+.event-strip,
+.steps,
+.axiom {
+    font-family: "Cascadia Mono", Consolas, monospace;
+}
+
+.node-title {
+    fill: var(--ink);
+    font-size: 14px;
+}
+
+.node-subtitle {
+    fill: var(--dim);
+    font-size: 11px;
+}
+
+.node-active .node-orbit {
+    stroke: var(--blue);
+    filter: url(#glow);
+}
+
+.node-active .node-ring {
+    stroke: var(--green);
+}
+
+.annotation {
+    fill: var(--dim);
+    font-size: 11px;
+}
+
+.particle {
+    filter: url(#glow);
+}
+
+.playground {
+    display: grid;
+    grid-template-columns: minmax(260px, .9fr) minmax(0, 1.6fr);
+    gap: 24px;
+    align-items: center;
+    padding: 18px 0 28px;
+    border-bottom: 1px solid var(--line);
+}
+
+.axiom {
+    color: #c7d7d0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.axiom span {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--gold);
+}
+
+.axiom strong {
+    font-weight: 400;
+}
+
+.methods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+button {
+    min-width: 132px;
+    height: 36px;
+    border: 1px solid #3a6055;
+    background: rgba(8, 14, 13, .86);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+button:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.exposition-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr);
+    gap: 28px;
+    padding-top: 24px;
+}
+
+.ledger,
+.capability-manifold {
+    min-width: 0;
+}
+
+.ledger header {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 18px;
+    align-items: baseline;
+    margin-bottom: 14px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: transparent;
+}
+
+th,
+td {
+    padding: 9px 7px;
+    border-bottom: 1px solid var(--line-soft);
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    color: var(--dim);
+    font-weight: 400;
+}
+
+td code,
+.steps code {
+    color: var(--gold);
+}
+
+tr.pending td {
+    color: var(--blue);
+    text-shadow: 0 0 12px rgba(118, 184, 255, .55);
+}
+
+tr.ok td {
+    color: var(--green);
+}
+
+tr.error td {
+    color: var(--red);
+}
+
+.capability-manifold {
+    border-left: 1px solid var(--line);
+    padding-left: 22px;
+}
+
+#capabilityDiagram {
+    display: block;
+    width: 100%;
+    margin: 14px 0;
+}
+
+.capability-curve {
+    fill: none;
+    stroke: rgba(118, 184, 255, .6);
+    stroke-width: 1.6;
+}
+
+.capability-point {
+    fill: var(--gold);
+}
+
+.capability-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 16px;
+}
+
+.capability-list button {
+    min-width: auto;
+    height: 31px;
+    padding: 0 10px;
+    font-size: 11px;
+}
+
+.capability-list button.active {
+    border-color: var(--violet);
+    color: var(--violet);
+}
+
+.steps {
+    margin: 0;
+    padding-left: 22px;
+    color: #c6d6d0;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.steps li {
+    margin: 10px 0;
+}
+
+.event-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+}
+
+.event-strip div {
+    border-bottom: 1px solid var(--line-soft);
+    padding-bottom: 12px;
+}
+
+.event-strip span {
+    display: block;
+    color: var(--dim);
+    font-size: 11px;
+}
+
+.event-strip strong {
+    display: block;
+    margin-top: 7px;
+    font-size: 17px;
+    font-weight: 400;
+}
+
+@media (max-width: 900px) {
+    #paper {
+        width: min(100vw - 24px, 1240px);
+        padding-top: 22px;
+    }
+
+    .proposition,
+    .playground,
+    .exposition-grid,
+    .ledger header,
+    .event-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .proposition p {
+        grid-column: 1;
+    }
+
+    h1 {
+        font-size: 38px;
+    }
+
+    .capability-manifold {
+        border-left: 0;
+        padding-left: 0;
+        border-top: 1px solid var(--line);
+        padding-top: 22px;
+    }
+}

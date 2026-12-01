@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<title>Hotoe P10D Fluent-X Reference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<svg id="mathematicalField" aria-hidden="true"></svg>
+
+<main id="paper" SIR>
+    <section class="proposition">
+        <div class="folio">Prototype 10D</div>
+        <h1>Hotoe Fluent-X reference EWA</h1>
+        <p>
+            This application exercises the documented Fluent-X surface through
+            the real Windows runtime path: JavaScript, fx.js, WebView2 IPC,
+            dispatcher, capability wrapper, platform backend, and response.
+        </p>
+    </section>
+
+    <section class="runtime-section" aria-label="Animated Fluent-X runtime">
+        <svg id="runtimeGraph" viewBox="0 0 1280 680" role="img">
+            <defs>
+                <filter id="glow">
+                    <feGaussianBlur stdDeviation="4" result="blur"/>
+                    <feMerge>
+                        <feMergeNode in="blur"/>
+                        <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                </filter>
+                <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+                    <path d="M0,0 L9,4.5 L0,9 Z"></path>
+                </marker>
+            </defs>
+            <g id="tessellationLayer"></g>
+            <g id="braidLayer"></g>
+            <g id="edgeLayer"></g>
+            <g id="particleLayer"></g>
+            <g id="nodeLayer"></g>
+            <g id="annotationLayer"></g>
+        </svg>
+    </section>
+
+    <section class="playground" aria-label="Fluent-X playground">
+        <div class="axiom">
+            <span>Axiom I</span>
+            <strong>Every conformance row is produced by the native runtime, not by local mocks.</strong>
+        </div>
+        <div class="methods">
+            <button SIR data-action="run">Run P10D</button>
+            <button SIR data-action="sirs">SIRs()</button>
+            <button SIR data-action="push">push("Hello")</button>
+            <button SIR data-action="open">openExternal()</button>
+            <button SIR data-action="close">CLOSE()</button>
+        </div>
+    </section>
+
+    <section class="exposition-grid">
+        <article class="ledger">
+            <header>
+                <div class="folio">Live RPC Ledger</div>
+                <h2>Requests accumulate as runtime evidence</h2>
+            </header>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Method</th>
+                        <th>Params</th>
+                        <th>Capability</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Response</th>
+                    </tr>
+                </thead>
+                <tbody id="rpcRows"></tbody>
+            </table>
+        </article>
+
+        <aside class="capability-manifold">
+            <div class="folio">Capability Atlas</div>
+            <h2 id="capabilityName">readFile</h2>
+            <svg id="capabilityDiagram" viewBox="0 0 420 260" aria-hidden="true">
+                <g id="capabilityCurveLayer"></g>
+                <g id="capabilityPointLayer"></g>
+            </svg>
+            <nav id="capabilityList" class="capability-list"></nav>
+            <ol id="capabilitySteps" class="steps"></ol>
+        </aside>
+    </section>
+
+    <section class="event-strip">
+        <div>
+            <span>focusEvent</span>
+            <strong id="focusState">false</strong>
+        </div>
+        <div>
+            <span>busMessage</span>
+            <strong id="busState">waiting</strong>
+        </div>
+        <div>
+            <span>pending glow</span>
+            <strong id="pendingState">0</strong>
+        </div>
+    </section>
+</main>
+
+<script src="../../../runtime/js/fx.js"></script>
+<script src="app.js"></script>
+</body>
+
+</html>
