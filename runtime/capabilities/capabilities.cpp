@@ -2,13 +2,24 @@
 
 const Capability gCapabilities[] =
 {
-    { L"fx.ping",                      Ping                     },
-    { L"fx.version",                   Version                  },
-    { L"fx.close",                     Close                    },
+    // Canonical Hotoe v1.1 wire actions
+    { L"readFile",                     RequestFileContent       },
+    { L"writeFile",                    WriteFileCapability      },
+    { L"removeFile",                   RemoveFileCapability     },
+    { L"scanDirectory",                ScanDirectory            },
+    { L"execute",                      ExecuteCommand           },
+    { L"killDaemon",                   KillDaemonCapability     },
+    { L"getDaemons",                   GetDaemonsCapability     },
+    { L"getValueFromCache",            GetValueFromCache        },
+    { L"getKeyValues",                 GetKeyValues             },
+    { L"deleteFromCache",              DeleteFromCache          },
+    { L"registerHotkey",               RegisterHotkeyCapability },
 
-    { L"fx.closeApplication",          Close                    },
-    { L"fx.recalculateInputRegions",   RecalculateInputRegions  },
-    { L"fx.pushString",                PushString               }
+    // Direct / non-promise wire forms
+    { L"RIR",                          RecalculateInputRegions  },
+    { L"CLOSE",                        Close                    },
+    { L"BROWSE",                       OpenExternalCapability   },
+    { L"STORE",                        SaveToCache              }
 };
 
 const size_t gCapabilityCount =

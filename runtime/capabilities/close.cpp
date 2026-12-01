@@ -16,6 +16,7 @@ RuntimeResponse Close(
         return
         {
             request.id,
+            request.callId,
             true,
             L"",
             L""
@@ -25,6 +26,7 @@ RuntimeResponse Close(
     return
     {
         request.id,
+        request.callId,
         false,
         L"",
         L"Application close is unavailable"

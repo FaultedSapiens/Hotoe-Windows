@@ -3,95 +3,107 @@
 
 <head>
 <meta charset="UTF-8">
-<title>Fluent-X Field Notes</title>
+<title>Hotoe P10D Fluent-X Reference</title>
 <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+<svg id="mathematicalField" aria-hidden="true"></svg>
+
 <main id="paper" SIR>
-    <section class="hero">
-        <p class="kicker">Prototype 09D</p>
-        <h1>Fluent-X as a visible runtime</h1>
-        <p class="lede">
-            Press a method. Watch JavaScript become JSON RPC, cross the dispatcher,
-            touch a native capability, and resolve back into a Promise.
+    <section class="proposition">
+        <div class="folio">Prototype 10D</div>
+        <h1>Hotoe Fluent-X reference EWA</h1>
+        <p>
+            This application exercises the documented Fluent-X surface through
+            the real Windows runtime path: JavaScript, fx.js, WebView2 IPC,
+            dispatcher, capability wrapper, platform backend, and response.
         </p>
     </section>
 
-    <section class="runtime-panel" aria-label="Fluent-X runtime graph">
-        <svg id="runtimeGraph" viewBox="0 0 1120 420" role="img">
+    <section class="runtime-section" aria-label="Animated Fluent-X runtime">
+        <svg id="runtimeGraph" viewBox="0 0 1280 680" role="img">
             <defs>
-                <filter id="softGlow">
-                    <feGaussianBlur stdDeviation="3" result="blur"/>
+                <filter id="glow">
+                    <feGaussianBlur stdDeviation="4" result="blur"/>
                     <feMerge>
                         <feMergeNode in="blur"/>
                         <feMergeNode in="SourceGraphic"/>
                     </feMerge>
                 </filter>
-                <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                    <path d="M0,0 L8,4 L0,8 Z"></path>
+                <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+                    <path d="M0,0 L9,4.5 L0,9 Z"></path>
                 </marker>
             </defs>
-
-            <g id="edges"></g>
-            <g id="particles"></g>
-            <g id="nodes"></g>
+            <g id="tessellationLayer"></g>
+            <g id="braidLayer"></g>
+            <g id="edgeLayer"></g>
+            <g id="particleLayer"></g>
+            <g id="nodeLayer"></g>
+            <g id="annotationLayer"></g>
         </svg>
     </section>
 
-    <section class="controls" aria-label="Runtime playground">
-        <button SIR data-action="ping">fx.ping()</button>
-        <button SIR data-action="version">fx.version()</button>
-        <button SIR data-action="sirs">SIRs()</button>
-        <button SIR data-action="push">push("Hello")</button>
-        <button SIR data-action="close">CLOSE()</button>
+    <section class="playground" aria-label="Fluent-X playground">
+        <div class="axiom">
+            <span>Axiom I</span>
+            <strong>Every conformance row is produced by the native runtime, not by local mocks.</strong>
+        </div>
+        <div class="methods">
+            <button SIR data-action="run">Run P10D</button>
+            <button SIR data-action="sirs">SIRs()</button>
+            <button SIR data-action="push">push("Hello")</button>
+            <button SIR data-action="open">openExternal()</button>
+            <button SIR data-action="close">CLOSE()</button>
+        </div>
     </section>
 
-    <section class="two-column">
-        <article class="inspector">
+    <section class="exposition-grid">
+        <article class="ledger">
             <header>
-                <p class="kicker">Live RPC Inspector</p>
-                <h2>Every packet leaves a trace</h2>
+                <div class="folio">Live RPC Ledger</div>
+                <h2>Requests accumulate as runtime evidence</h2>
             </header>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Method</th>
-                            <th>Params</th>
-                            <th>Capability</th>
-                            <th>Time</th>
-                            <th>Status</th>
-                            <th>Response</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rpcRows"></tbody>
-                </table>
-            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Method</th>
+                        <th>Params</th>
+                        <th>Capability</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Response</th>
+                    </tr>
+                </thead>
+                <tbody id="rpcRows"></tbody>
+            </table>
         </article>
 
-        <article class="explorer">
-            <header>
-                <p class="kicker">Capability Explorer</p>
-                <h2 id="capabilityName">fx.ping</h2>
-            </header>
-            <div id="capabilityList" class="capability-list"></div>
+        <aside class="capability-manifold">
+            <div class="folio">Capability Atlas</div>
+            <h2 id="capabilityName">readFile</h2>
+            <svg id="capabilityDiagram" viewBox="0 0 420 260" aria-hidden="true">
+                <g id="capabilityCurveLayer"></g>
+                <g id="capabilityPointLayer"></g>
+            </svg>
+            <nav id="capabilityList" class="capability-list"></nav>
             <ol id="capabilitySteps" class="steps"></ol>
-        </article>
+        </aside>
     </section>
 
-    <section class="event-stream">
-        <p class="kicker">Native Events</p>
-        <div class="event-grid">
-            <div>
-                <span>focusEvent</span>
-                <strong id="focusState">false</strong>
-            </div>
-            <div>
-                <span>busMessage</span>
-                <strong id="busState">waiting</strong>
-            </div>
+    <section class="event-strip">
+        <div>
+            <span>focusEvent</span>
+            <strong id="focusState">false</strong>
+        </div>
+        <div>
+            <span>busMessage</span>
+            <strong id="busState">waiting</strong>
+        </div>
+        <div>
+            <span>pending glow</span>
+            <strong id="pendingState">0</strong>
         </div>
     </section>
 </main>

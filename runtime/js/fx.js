@@ -5,9 +5,9 @@ const transport =
         ? window.chrome.webview
         : null;
 
-let nextRequestId = 1;
+let callCounter = 0;
 
-const pendingRequests =
+const pendingPromises =
     new Map();
 
 function emitRuntimeEvent(
@@ -28,7 +28,7 @@ function emitRuntimeEvent(
 function normalizeInputRegionSugar()
 {
     document
-        .querySelectorAll("[SIR]")
+        .querySelectorAll("SIR, [SIR]")
         .forEach((node) => {
             node.classList.add(
                 "hotoe-input-region-regulator-box"
@@ -36,12 +36,131 @@ function normalizeInputRegionSugar()
         });
 }
 
+function _postDirect(
+    payload
+)
+{
+    if (!transport)
+        return;
+
+    transport.postMessage({
+        fxAPICall: payload
+    });
+}
+
+function _callWithPromise(
+    action,
+    payload = {}
+)
+{
+    if (!transport)
+    {
+        return Promise.reject(
+            new Error("Fluent-X native transport is unavailable")
+        );
+    }
+
+    const callId =
+        "call_" + (++callCounter) + "_" + Math.random().toString(36).substring(2, 9);
+
+    const startedAt =
+        performance.now();
+
+    const promise =
+        new Promise((resolve, reject) => {
+            pendingPromises.set(
+                callId,
+                {
+                    resolve,
+                    reject,
+                    action,
+                    payload,
+                    startedAt
+                }
+            );
+        });
+
+    const message =
+        {
+            fxAPICall: {
+                action,
+                callId,
+                payload
+            }
+        };
+
+    emitRuntimeEvent(
+        "request",
+        {
+            id: callId,
+            method: action,
+            params: payload,
+            request: message,
+            startedAt
+        }
+    );
+
+    transport.postMessage(message);
+
+    return promise;
+}
+
+function _resolvePromise(
+    callId,
+    error,
+    result
+)
+{
+    const pending =
+        pendingPromises.get(callId);
+
+    if (!pending)
+        return;
+
+    pendingPromises.delete(callId);
+
+    const duration =
+        performance.now() - pending.startedAt;
+
+    const ok =
+        error === null ||
+        error === undefined ||
+        error === false ||
+        (typeof error === "string" && error === "");
+
+    emitRuntimeEvent(
+        "response",
+        {
+            id: callId,
+            method: pending.action,
+            params: pending.payload,
+            ok,
+            result,
+            error: ok ? null : error,
+            duration
+        }
+    );
+
+    if (!ok)
+    {
+        pending.reject(
+            error
+        );
+    }
+    else
+    {
+        pending.resolve(
+            result
+        );
+    }
+}
+
 function receive(
     event
 )
 {
     let message =
-        event.data || {};
+        event.data;
 
     if (typeof message === "string")
     {
@@ -52,49 +171,21 @@ function receive(
         }
         catch
         {
-            message = {};
+            return;
         }
     }
 
-    const pending =
-        pendingRequests.get(
-            message.id
-        );
-
-    if (!pending)
+    if (!message || typeof message !== "object")
         return;
 
-    pendingRequests.delete(message.id);
-
-    const duration =
-        performance.now() - pending.startedAt;
-
-    emitRuntimeEvent(
-        "response",
-        {
-            id: message.id,
-            method: pending.method,
-            params: pending.params,
-            ok: message.ok !== false,
-            result: message.result,
-            error: message.error,
-            duration,
-            response: message
-        }
-    );
-
-    if (message.ok === false)
+    if (message.callId !== undefined)
     {
-        pending.reject(
-            message.error
+        _resolvePromise(
+            message.callId,
+            message.error || null,
+            message.result !== undefined ? message.result : null
         );
-
-        return;
     }
-
-    pending.resolve(
-        message.result
-    );
 }
 
 if (transport)
@@ -105,103 +196,15 @@ if (transport)
     );
 }
 
-function invoke(
-    method,
-    params = {}
-)
+/* ------------------------------------------------------------
+   Direct / Non-Promise Public APIs
+------------------------------------------------------------ */
+
+function push(data)
 {
     if (!transport)
-    {
-        return Promise.reject(
-            new Error("Fluent-X native transport is unavailable")
-        );
-    }
+        return;
 
-    const id =
-        nextRequestId++;
-
-    const request =
-        {
-            id,
-            method,
-            params
-        };
-
-    const startedAt =
-        performance.now();
-
-    const promise =
-        new Promise((resolve, reject) => {
-            pendingRequests.set(
-                id,
-                {
-                    resolve,
-                    reject,
-                    method,
-                    params,
-                    startedAt
-                }
-            );
-        });
-
-    emitRuntimeEvent(
-        "request",
-        {
-            id,
-            method,
-            params,
-            request,
-            startedAt
-        }
-    );
-
-    transport.postMessage(request);
-
-    return promise;
-}
-
-window.fx =
-    window.fx || {};
-
-fx.transport = transport;
-fx.invoke = invoke;
-
-fx.ping = function ()
-{
-    return invoke(
-        "fx.ping"
-    );
-};
-
-fx.version = function ()
-{
-    return invoke(
-        "fx.version"
-    );
-};
-
-fx.closeApplication = function ()
-{
-    return invoke(
-        "fx.closeApplication"
-    );
-};
-
-fx.close = fx.closeApplication;
-
-fx.recalculateInputRegions = function ()
-{
-    normalizeInputRegionSugar();
-
-    return invoke(
-        "fx.recalculateInputRegions"
-    );
-};
-
-fx.pushString = function (
-    data
-)
-{
     let text;
 
     if (typeof data === "string")
@@ -212,45 +215,275 @@ fx.pushString = function (
     {
         try
         {
-            text =
-                JSON.stringify(data);
+            text = JSON.stringify(data);
         }
         catch
         {
-            text =
-                String(data);
+            text = String(data);
         }
     }
 
-    if (text === undefined)
-    {
-        text =
-            String(data);
-    }
+    transport.postMessage(text);
+}
 
-    return invoke(
-        "fx.pushString",
-        {
-            data: text
-        }
-    );
-};
-
-window.invoke = invoke;
-
-window.CLOSE = function ()
+function SIRs()
 {
-    return fx.closeApplication();
-};
+    normalizeInputRegionSugar();
 
-window.SIRs = function ()
+    _postDirect({
+        RIR: true
+    });
+}
+
+function CLOSE()
 {
-    return fx.recalculateInputRegions();
-};
+    _postDirect({
+        CLOSE: true
+    });
+}
 
-window.push = function (
-    data
+function openExternal(
+    uri
 )
 {
-    return fx.pushString(data);
-};
+    _postDirect({
+        BROWSE: uri
+    });
+}
+
+function store(
+    data,
+    key
+)
+{
+    _postDirect({
+        STORE: {
+            data,
+            key
+        }
+    });
+}
+
+/* ------------------------------------------------------------
+   Promise-based Public APIs
+------------------------------------------------------------ */
+
+function read(
+    filePath
+)
+{
+    return _callWithPromise(
+        "readFile",
+        { filePath }
+    );
+}
+
+function remove(
+    filePath
+)
+{
+    return _callWithPromise(
+        "removeFile",
+        { filePath }
+    );
+}
+
+function write(
+    filePath,
+    content,
+    isBase64 = false
+)
+{
+    return _callWithPromise(
+        "writeFile",
+        {
+            filePath,
+            content,
+            isBase64: Boolean(isBase64)
+        }
+    );
+}
+
+function scan(
+    dirPath
+)
+{
+    return _callWithPromise(
+        "scanDirectory",
+        { dirPath }
+    );
+}
+
+function exec(
+    cmd,
+    options = {}
+)
+{
+    const timeout =
+        typeof options.timeout === "number"
+            ? options.timeout
+            : 30000;
+
+    const daemon =
+        options.daemon === true;
+
+    return _callWithPromise(
+        "execute",
+        {
+            cmd,
+            timeout,
+            daemon
+        }
+    );
+}
+
+function hotkey(
+    accelerator,
+    eventName
+)
+{
+    return _callWithPromise(
+        "registerHotkey",
+        {
+            accelerator,
+            eventName
+        }
+    );
+}
+
+function kill(
+    id
+)
+{
+    const numericId =
+        typeof id === "number" ? id : parseInt(id, 10);
+
+    return _callWithPromise(
+        "killDaemon",
+        { id: numericId }
+    );
+}
+
+function getDaemons()
+{
+    return _callWithPromise(
+        "getDaemons",
+        {}
+    );
+}
+
+function toss(
+    key
+)
+{
+    return _callWithPromise(
+        "deleteFromCache",
+        { key }
+    );
+}
+
+function rob()
+{
+    return _callWithPromise(
+        "getKeyValues",
+        {}
+    );
+}
+
+function grab(
+    key
+)
+{
+    return _callWithPromise(
+        "getValueFromCache",
+        { key }
+    );
+}
+
+const SIR =
+    "hotoe-input-region-regulator-box";
+
+/* ------------------------------------------------------------
+   Hotkey event forwarder from busMessage
+------------------------------------------------------------ */
+
+window.addEventListener(
+    "busMessage",
+    (event) => {
+        if (typeof event.detail !== "string")
+            return;
+
+        try
+        {
+            const message =
+                JSON.parse(event.detail);
+
+            if (
+                message &&
+                message.type === "hotkey" &&
+                typeof message.event === "string"
+            )
+            {
+                window.dispatchEvent(
+                    new CustomEvent(
+                        message.event,
+                        {
+                            detail: message
+                        }
+                    )
+                );
+            }
+        }
+        catch
+        {
+        }
+    }
+);
+
+/* ------------------------------------------------------------
+   Namespace and global registrations
+------------------------------------------------------------ */
+
+window.fx =
+    window.fx || {};
+
+fx._callWithPromise = _callWithPromise;
+fx._resolvePromise = _resolvePromise;
+
+// Canonical public functions on fx
+fx.push = push;
+fx.SIRs = SIRs;
+fx.CLOSE = CLOSE;
+fx.read = read;
+fx.remove = remove;
+fx.write = write;
+fx.scan = scan;
+fx.openExternal = openExternal;
+fx.exec = exec;
+fx.hotkey = hotkey;
+fx.kill = kill;
+fx.getDaemons = getDaemons;
+fx.store = store;
+fx.toss = toss;
+fx.rob = rob;
+fx.grab = grab;
+fx.SIR = SIR;
+
+// Canonical public functions on window
+window.push = push;
+window.SIRs = SIRs;
+window.CLOSE = CLOSE;
+window.read = read;
+window.remove = remove;
+window.write = write;
+window.scan = scan;
+window.openExternal = openExternal;
+window.exec = exec;
+window.hotkey = hotkey;
+window.kill = kill;
+window.getDaemons = getDaemons;
+window.store = store;
+window.toss = toss;
+window.rob = rob;
+window.grab = grab;
+window.SIR = SIR;

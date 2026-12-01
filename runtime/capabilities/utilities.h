@@ -4,7 +4,12 @@
 #include "../request.h"
 #include "../response.h"
 
-RuntimeResponse PushString(
+RuntimeResponse OpenExternalCapability(
+    Runtime&,
+    const RuntimeRequest&
+);
+
+RuntimeResponse RegisterHotkeyCapability(
     Runtime&,
     const RuntimeRequest&
 );
